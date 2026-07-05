@@ -1,0 +1,51 @@
+{
+  "id": "suica-saver",
+  "name": "Suica Saver",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "author": "fbnlrz",
+  "description": "Track your Suica/Pasmo/ICOCA balance manually: book charges and spends, get warned before it runs low.",
+  "homepage": "https://github.com/fbnlrz/suica-saver",
+  "license": "MIT",
+  "icon": "Wallet",
+  "type": "widget",
+  "trek": ">=3.2.0 <4.0.0",
+  "nativeModules": false,
+  "permissions": [
+    "db:own"
+  ],
+  "capabilities": {
+    "widget": {
+      "title": "IC-Karte",
+      "slot": "sidebar",
+      "defaultSize": "medium"
+    }
+  },
+  "settings": [
+    {
+      "key": "card_type",
+      "label": "Karte",
+      "input_type": "select",
+      "scope": "user",
+      "options": [
+        { "value": "suica", "label": "Suica" },
+        { "value": "pasmo", "label": "Pasmo" },
+        { "value": "icoca", "label": "ICOCA" },
+        { "value": "other", "label": "Andere" }
+      ]
+    },
+    {
+      "key": "low_threshold",
+      "label": "Warnschwelle (¥)",
+      "input_type": "number",
+      "scope": "user",
+      "placeholder": "1000"
+    }
+  ],
+  "routes": [
+    { "method": "GET", "path": "/state", "auth": true },
+    { "method": "POST", "path": "/charge", "auth": true },
+    { "method": "POST", "path": "/spend", "auth": true },
+    { "method": "POST", "path": "/set", "auth": true }
+  ]
+}
