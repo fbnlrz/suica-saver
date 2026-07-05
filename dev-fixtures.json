@@ -1,0 +1,8 @@
+{
+  "config": {
+    "card_type": "suica",
+    "low_threshold": "1000"
+  },
+  "trips": {},
+  "users": {}
+}

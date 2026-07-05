@@ -1,0 +1,475 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Suica Saver</title>
+<style>
+  /* TREK design tokens (mirrored from TREK's index.css). The widget renders
+     flush inside TREK's own card — no background/border/shadow on the root. */
+  :root {
+    color-scheme: light;
+    --bg-card: #ffffff;
+    --bg-hover: rgba(0, 0, 0, 0.03);
+    --text-primary: #111827;
+    --text-muted: #6b7280;
+    --text-faint: #9ca3af;
+    --border-faint: rgba(0, 0, 0, 0.06);
+    --accent: #111827;
+    --accent-text: #ffffff;
+    --accent-hover: #1f2937;
+    --danger: #dc2626;
+    --radius-sm: 8px;
+    --radius-lg: 16px;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-card: #131316;
+    --bg-hover: rgba(255, 255, 255, 0.06);
+    --text-primary: #f4f4f5;
+    --text-muted: #a1a1aa;
+    --text-faint: #71717a;
+    --border-faint: rgba(255, 255, 255, 0.07);
+    --accent: #e4e4e7;
+    --accent-text: #09090b;
+    --accent-hover: #d4d4d8;
+    --danger: #ef4444;
+  }
+  /* Before trek:context arrives (or if the host never sends a theme),
+     follow the OS preference. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      color-scheme: dark;
+      --bg-card: #131316;
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --text-primary: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --text-faint: #71717a;
+      --border-faint: rgba(255, 255, 255, 0.07);
+      --accent: #e4e4e7;
+      --accent-text: #09090b;
+      --accent-hover: #d4d4d8;
+      --danger: #ef4444;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { background: transparent; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+
+  .root { padding: 10px 14px 12px; }
+  .row { display: flex; align-items: center; gap: 6px; }
+
+  .top { justify-content: space-between; min-height: 18px; }
+  .chip {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    border: 1px solid var(--border-faint);
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--danger);
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: 2px 8px;
+    white-space: nowrap;
+  }
+  [hidden] { display: none !important; }
+
+  .balance {
+    margin-top: 7px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .balance.low { color: var(--danger); }
+
+  .actions { margin-top: 9px; flex-wrap: nowrap; }
+
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text-primary);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled) {
+      transition-property: transform, color, background-color, border-color,
+                           box-shadow, opacity, filter;
+      transition-duration: 180ms;
+      transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    button:not(:disabled):active { transform: scale(0.97); transition-duration: 80ms; }
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+
+  .chipbtn {
+    background: none;
+    border: 1px solid var(--border-faint);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .chipbtn:not(:disabled):hover { background: var(--bg-hover); }
+
+  .primary {
+    background: var(--accent);
+    color: var(--accent-text);
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 4px 12px;
+  }
+  .primary:not(:disabled):hover { background: var(--accent-hover); }
+
+  .iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: 1px solid var(--border-faint);
+    border-radius: 999px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: var(--text-muted);
+  }
+  .iconbtn:not(:disabled):hover { background: var(--bg-hover); }
+
+  .sign {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-muted);
+    width: 12px;
+    text-align: center;
+  }
+  input[type="number"] {
+    font-family: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border-faint);
+    border-radius: var(--radius-sm);
+    padding: 4px 8px;
+    width: 104px;
+    outline: none;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+  input[type="number"]:focus { border-color: var(--text-faint); }
+  input::placeholder { color: var(--text-faint); }
+
+  .link {
+    display: inline-block;
+    margin-top: 7px;
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-faint);
+    text-decoration: none;
+  }
+  .link:hover { color: var(--text-muted); text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="root" id="root">
+  <div class="row top">
+    <span class="chip" id="cardChip">·····</span>
+    <span class="pill" id="lowPill" hidden>
+      <svg viewBox="0 0 24 24" width="10" height="10" fill="none"
+           stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+           stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3.5 2.8 19.5h18.4L12 3.5z" />
+        <line x1="12" y1="10" x2="12" y2="14" />
+        <line x1="12" y1="16.8" x2="12.01" y2="16.8" />
+      </svg>
+      <span id="lowLabel">low</span>
+    </span>
+  </div>
+
+  <div class="balance" id="balance">&#165;&nbsp;&#8211;</div>
+
+  <div class="row actions" id="actions">
+    <button class="chipbtn" id="charge1000" type="button"></button>
+    <button class="chipbtn" id="charge3000" type="button"></button>
+    <button class="chipbtn" id="spendBtn" type="button"></button>
+  </div>
+
+  <div class="row actions" id="inlineForm" hidden>
+    <span class="sign" id="inlineSign">&#8722;</span>
+    <input type="number" id="amountInput" min="1" step="1" inputmode="numeric" />
+    <button class="primary" id="confirmBtn" type="button">OK</button>
+    <button class="iconbtn" id="cancelBtn" type="button" aria-label="Cancel">
+      <svg viewBox="0 0 24 24" width="11" height="11" fill="none"
+           stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+           aria-hidden="true">
+        <line x1="6" y1="6" x2="18" y2="18" />
+        <line x1="18" y1="6" x2="6" y2="18" />
+      </svg>
+    </button>
+  </div>
+
+  <button class="link" id="setLink" type="button"></button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STR = {
+    de: {
+      cards: { suica: 'SUICA', pasmo: 'PASMO', icoca: 'ICOCA', other: 'IC-KARTE' },
+      low: 'niedrig',
+      spend: '− Ausgabe',
+      setLink: 'Betrag setzen',
+      phSpend: 'Betrag ¥',
+      phSet: 'Guthaben ¥',
+      nCharge: 'Aufgeladen: +',
+      nSpend: 'Ausgabe gebucht: −',
+      nSet: 'Guthaben gesetzt: ',
+      invalid: 'Bitte einen positiven Yen-Betrag eingeben.',
+      failed: 'Buchung fehlgeschlagen'
+    },
+    en: {
+      cards: { suica: 'SUICA', pasmo: 'PASMO', icoca: 'ICOCA', other: 'IC CARD' },
+      low: 'low',
+      spend: '− Spend',
+      setLink: 'Set balance',
+      phSpend: 'Amount ¥',
+      phSet: 'Balance ¥',
+      nCharge: 'Charged: +',
+      nSpend: 'Spent: −',
+      nSet: 'Balance set to ',
+      invalid: 'Please enter a positive amount in yen.',
+      failed: 'Booking failed'
+    }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var root = $('root');
+  var els = {
+    cardChip: $('cardChip'), lowPill: $('lowPill'), lowLabel: $('lowLabel'),
+    balance: $('balance'), actions: $('actions'), inlineForm: $('inlineForm'),
+    inlineSign: $('inlineSign'), amountInput: $('amountInput'),
+    confirmBtn: $('confirmBtn'), cancelBtn: $('cancelBtn'),
+    charge1000: $('charge1000'), charge3000: $('charge3000'),
+    spendBtn: $('spendBtn'), setLink: $('setLink')
+  };
+
+  var L = STR.en;
+  var numLocale = 'en-US';
+  var state = null;        // last /state payload from the server
+  var mode = null;         // null | 'spend' | 'set'
+  var busy = false;
+  var booted = false;      // first trek:context handled
+  var hostTheme = null;    // theme explicitly provided by the host, if any
+
+  // ---- theme ---------------------------------------------------------------
+  var osDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function themeFrom(m) {
+    // Hosts differ: theme may arrive as theme/colorScheme/appearance, any case.
+    var cands = m ? [m.theme, m.colorScheme, m.appearance] : [];
+    for (var i = 0; i < cands.length; i++) {
+      var t = typeof cands[i] === 'string' ? cands[i].trim().toLowerCase() : '';
+      if (t === 'dark' || t === 'light') return t;
+    }
+    return null;
+  }
+
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+  }
+
+  if (osDark && osDark.addEventListener) {
+    osDark.addEventListener('change', function (e) {
+      if (hostTheme === null) applyTheme(e.matches ? 'dark' : 'light');
+    });
+  }
+
+  // ---- formatting ----------------------------------------------------------
+  function fmtNum(n) {
+    try { return n.toLocaleString(numLocale); } catch (e) { return String(n); }
+  }
+  function fmtYen(n) { return '¥ ' + fmtNum(n); }
+
+  // ---- bridge --------------------------------------------------------------
+  var seq = 0;
+  var pending = {};
+
+  function invoke(sub, method, body) {
+    return new Promise(function (resolve, reject) {
+      var id = String(++seq);
+      pending[id] = { resolve: resolve, reject: reject };
+      window.parent.postMessage(
+        { type: 'trek:invoke', requestId: id, sub: sub, method: method, body: body }, '*');
+    });
+  }
+
+  function notify(level, message) {
+    window.parent.postMessage({ type: 'trek:notify', level: level, message: message }, '*');
+  }
+
+  var lastHeight = -1;
+  function reportHeight() {
+    var h = Math.ceil(root.getBoundingClientRect().height) + 2;
+    if (h > 0 && h !== lastHeight) {
+      lastHeight = h;
+      window.parent.postMessage({ type: 'trek:resize', height: h }, '*');
+    }
+  }
+  if (window.ResizeObserver) new ResizeObserver(reportHeight).observe(root);
+
+  window.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || typeof m !== 'object') return;
+
+    if (m.type === 'trek:context') {
+      L = (typeof m.locale === 'string' && m.locale.trim().toLowerCase().indexOf('de') === 0)
+        ? STR.de : STR.en;
+      numLocale = L === STR.de ? 'de-DE' : 'en-US';
+      hostTheme = themeFrom(m);
+      applyTheme(hostTheme !== null ? hostTheme
+        : (osDark && osDark.matches ? 'dark' : 'light'));
+      render();
+      if (!booted) {
+        booted = true;
+        refresh();
+      }
+      return;
+    }
+
+    if (m.type === 'trek:response' || m.type === 'trek:error') {
+      var p = pending[m.requestId];
+      if (!p) return;
+      delete pending[m.requestId];
+      if (m.type === 'trek:response') p.resolve(m.data);
+      else p.reject(new Error(m.message || String(m.code)));
+    }
+  });
+
+  // ---- data ----------------------------------------------------------------
+  function refresh() {
+    invoke('/state', 'GET').then(function (s) {
+      state = s;
+      render();
+    }).catch(function () { /* keep placeholder; next action retries */ });
+  }
+
+  function setBusy(b) {
+    busy = b;
+    [els.charge1000, els.charge3000, els.spendBtn, els.confirmBtn,
+     els.cancelBtn, els.setLink].forEach(function (el) { el.disabled = b; });
+  }
+
+  function book(sub, amount, msg) {
+    if (busy) return;
+    setBusy(true);
+    invoke(sub, 'POST', { amount: amount }).then(function (s) {
+      state = s;
+      mode = null;
+      setBusy(false);
+      render();
+      notify('success', msg);
+    }).catch(function (err) {
+      setBusy(false);
+      notify('error', L.failed + ': ' + err.message);
+    });
+  }
+
+  function confirmInline() {
+    var v = Number(els.amountInput.value);
+    if (!isFinite(v) || !(v > 0) || Math.floor(v) !== v) {
+      notify('warning', L.invalid);
+      els.amountInput.focus();
+      return;
+    }
+    if (mode === 'spend') book('/spend', v, L.nSpend + fmtYen(v));
+    else book('/set', v, L.nSet + fmtYen(v));
+  }
+
+  // ---- rendering -----------------------------------------------------------
+  function render() {
+    var card = state ? state.card : 'suica';
+    els.cardChip.textContent = L.cards[card] || L.cards.other;
+    els.lowLabel.textContent = L.low;
+    els.charge1000.textContent = '+¥' + fmtNum(1000);
+    els.charge3000.textContent = '+¥' + fmtNum(3000);
+    els.spendBtn.textContent = L.spend;
+    els.setLink.textContent = L.setLink;
+
+    var low = !!(state && state.low);
+    els.lowPill.hidden = !low;
+    els.balance.classList.toggle('low', low);
+    els.balance.textContent = state ? fmtYen(state.balance) : '¥ –';
+
+    var inline = mode !== null;
+    els.actions.hidden = inline;
+    els.inlineForm.hidden = !inline;
+    if (inline) {
+      els.inlineSign.textContent = mode === 'spend' ? '−' : '=';
+      els.amountInput.placeholder = mode === 'spend' ? L.phSpend : L.phSet;
+    }
+    reportHeight();
+  }
+
+  function openInline(m) {
+    if (busy) return;
+    mode = m;
+    els.amountInput.value = '';
+    render();
+    els.amountInput.focus();
+  }
+
+  function closeInline() {
+    mode = null;
+    render();
+  }
+
+  els.charge1000.addEventListener('click', function () {
+    book('/charge', 1000, L.nCharge + fmtYen(1000));
+  });
+  els.charge3000.addEventListener('click', function () {
+    book('/charge', 3000, L.nCharge + fmtYen(3000));
+  });
+  els.spendBtn.addEventListener('click', function () { openInline('spend'); });
+  els.setLink.addEventListener('click', function () {
+    if (mode === 'set') closeInline(); else openInline('set');
+  });
+  els.confirmBtn.addEventListener('click', confirmInline);
+  els.cancelBtn.addEventListener('click', closeInline);
+  els.amountInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') confirmInline();
+    if (e.key === 'Escape') closeInline();
+  });
+
+  render();
+  window.parent.postMessage({ type: 'trek:ready' }, '*');
+})();
+</script>
+</body>
+</html>
