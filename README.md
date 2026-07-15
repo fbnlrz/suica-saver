@@ -75,9 +75,14 @@ There is no external setup — no API key, no account, no service to connect.
 
 ## License
 
+
 MIT — see [LICENSE](./LICENSE).
 
----
 
 <sub>This is a community plugin. It is not maintained or endorsed by the TREK core team.
-Install third-party plugins at your own risk after reviewing their declared permissions.</sub>
+
+MIT — see [LICENSE](LICENSE).
+
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF00FF?logo=kofi&logoColor=white)](https://ko-fi.com/fbnlrz) [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-Japan%202027-00FFFF?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/fbnlrz)
+
