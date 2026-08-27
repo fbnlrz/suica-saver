@@ -1,13 +1,17 @@
 {
   "name": "suica-saver",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "dev": "npx -y trek-plugin-sdk dev",
-    "pack": "npx -y trek-plugin-sdk pack"
+    "dev": "npx -y trek-plugin-sdk@1.5.0 dev",
+    "pack": "npx -y trek-plugin-sdk@1.5.0 pack",
+    "validate": "npx -y trek-plugin-sdk@1.5.0 validate .",
+    "status": "npx -y trek-plugin-sdk@1.5.0 status",
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
-    "trek-plugin-sdk": "^1.2.1"
+    "playwright": "^1.62.1",
+    "trek-plugin-sdk": "^1.5.0"
   }
 }

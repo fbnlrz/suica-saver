@@ -1,7 +1,7 @@
 {
   "id": "suica-saver",
   "name": "Suica Saver",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "apiVersion": 1,
   "author": "fbnlrz",
   "description": "Track your Suica/Pasmo/ICOCA balance manually: book charges and spends, get warned before it runs low.",
@@ -9,10 +9,12 @@
   "license": "MIT",
   "icon": "Wallet",
   "type": "widget",
-  "trek": ">=3.2.0 <4.0.0",
+  "trek": ">=4.0.0 <5.0.0",
   "nativeModules": false,
   "permissions": [
-    "db:own"
+    "db:own",
+    "notify:send",
+    "hook:user-data"
   ],
   "capabilities": {
     "widget": {
@@ -41,11 +43,5 @@
       "scope": "user",
       "placeholder": "1000"
     }
-  ],
-  "routes": [
-    { "method": "GET", "path": "/state", "auth": true },
-    { "method": "POST", "path": "/charge", "auth": true },
-    { "method": "POST", "path": "/spend", "auth": true },
-    { "method": "POST", "path": "/set", "auth": true }
   ]
 }

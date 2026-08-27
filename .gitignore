@@ -2,3 +2,6 @@ node_modules/
 .trek-dev/
 plugin.zip
 *.log
+
+# UI sign-off artifacts (regenerate with: npm run dev + trek-plugin shot)
+docs/preview-*.png

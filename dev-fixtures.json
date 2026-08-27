@@ -1,8 +1,9 @@
 {
-  "config": {
-    "card_type": "suica",
+  "userSettings": {
+    "card_type": "pasmo",
     "low_threshold": "1000"
   },
+  "config": {},
   "trips": {},
   "users": {}
 }
