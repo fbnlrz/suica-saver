@@ -1,110 +1,106 @@
 # Publishing Suica Saver to the TREK-Plugins registry
 
-## Current status (2026-08-27)
+## Status: 2.0.0 released, registry PR open and waiting on a label
 
-Version 2.0.0 is code-complete and passes every gate that can be checked offline:
+- Tag `v2.0.0` → commit `7127e07`, pushed
+- GitHub release: https://github.com/fbnlrz/suica-saver/releases/tag/v2.0.0
+  (asset `plugin.zip`, sha256 `dc5e8daf…`, 23009 bytes)
+- Registry PR: **https://github.com/liketrek/TREK-Plugins/pull/78**
+- `preflight --entry … --all` — green on every gate except the key rotation
 
-- `trek-plugin validate .` — green
-- `trek-plugin status` — green, "ready to publish"
-- `npm test` — 20/20
-- `trek-plugin pack .` — 6 files, no stray harness in `client/`
-- Store screenshot regenerated for the 2.0 UI (`docs/screenshot.png`, 1600×900)
+**The PR cannot merge until a TREK-Plugins maintainer applies the
+`allow-key-change` label.** That is expected and is called out in the PR body.
+It is a label a maintainer applies, not something an author can self-serve.
 
-**The release is blocked on one thing: the signing key.**
+## Why the key was rotated
 
-## ⛔ Blocker: the signing key does not match
-
-v1.0.0 is published **signed**. The registry entry pins:
+v1.0.0 was published signed with:
 
 ```
-authorPublicKey: kdvtL1DEM+p49J1eVKTwDl//BFzRFJcOtkDoc0Ay2bM=
+kdvtL1DEM+p49J1eVKTwDl//BFzRFJcOtkDoc0Ay2bM=
 ```
 
-The key currently at `~/.trek-plugin/signing.key` produces a **different** public
-key:
+That key was generated inside the ephemeral cloud session that cut the 1.0.0
+release (branch `claude/suica-saver-plugin-yla4nv`) and did not survive it. It is
+not on this machine — the whole user profile including OneDrive was searched — and
+no local session transcript has ever touched this plugin.
+
+2.0.0 is therefore signed with:
 
 ```
 DJDfduAyHs2Ja/xhOyMkbCAcreMZZyKuz70PqTyfYM0=
 ```
 
-Verify this yourself at any time — it prints the public half only, never the secret:
+which is the key **flight-tracker** is already published under. Consolidating is
+the intended usage — one key for all your plugins — and suica-saver was the
+outlier.
 
-```bash
-trek-plugin pack .
-trek-plugin sign plugin.zip     # compare authorPublicKey with the value above
+There was no way around this. The SDK refuses a key change outright (a hard
+`throw` in both `dist/cli/entry.js` and `dist/cli/submit.js`, no flag, no env
+var), and retro-signing does not help: `needsRetroSign()` is
+`authorPublicKey && versions.some(v => !v.signature)`, and 1.0.0 already had a
+signature, so it never runs — and `retroSignVersions()` refuses a foreign key
+anyway. Retro-signing fills in *missing* signatures; it does not rotate keys.
+
+### What 1.0.0's re-signature is, and is not
+
+1.0.0's artifact was **not** rebuilt. Its release asset was downloaded and
+confirmed to still hash to its pinned `80ea3625…` before being signed, so the
+bytes users already have are untouched — only the signature over them moved to
+the new key. Both versions verify:
+
+```
+v2.0.0:  sha256 ✓   signature under authorPublicKey ✓
+v1.0.0:  sha256 ✓   signature under authorPublicKey ✓
 ```
 
-Signing is a one-way door. Releasing 2.0.0 under the wrong key fails in two
-places at once:
+## What existing users will experience
 
-1. **Registry CI blocks the PR** — `authorPublicKey` differs from the entry on the
-   PR base. Lifting it needs a *maintainer* to apply the `allow-key-change` label;
-   you cannot self-serve it.
-2. **Every existing install refuses the update** with `SIGNATURE_KEY_CHANGED`
-   until its admin re-trusts the new key by hand, one instance at a time. There is
-   no way to do that for them.
+Every instance that already has Suica Saver installed has the **old** key pinned
+(trust-on-first-use). Once the PR merges, those instances see
+`SIGNATURE_KEY_CHANGED` and will **not** take the update until their admin
+re-trusts the new key by hand (Admin → Plugins, or
+`POST /api/admin/plugins/suica-saver/retrust`). The re-trust screen shows both
+key fingerprints so the admin can check the new one against you out of band —
+that is the mechanism working as designed, not a bug.
 
-Shipping *unsigned* is not an escape hatch either: that is `SIGNATURE_MISSING`,
-which has no override at all, and `publish` refuses it at step 1 before anything
-is tagged.
+Until an admin does that, their instance stays on 1.0.0 — which on TREK 4 means
+the plugin is installed but **switched off**, because 1.0.0 declares
+`<4.0.0` and TREK re-checks the range at activation.
 
-### What to do
+**Tell users.** The release notes carry the warning; the plugin's issue tracker
+should too.
 
-**Preferred — find the original key.** It was created wherever v1.0.0 was
-released from (the release came off a `claude/suica-saver-plugin-*` branch, so
-check any cloud/CI session home directory, a password manager, or another
-machine). Drop it back at `~/.trek-plugin/signing.key`, re-run the verification
-above, and only proceed once the public key matches. **Then back it up.**
+## Next time
 
-**Fallback — rotate deliberately.** If the original key is genuinely gone, open
-the registry PR and ask a TREK-Plugins maintainer for the `allow-key-change`
-label, explaining the rotation. Expect to tell existing admins out of band that
-they must re-trust; give them both key fingerprints so they can check the new one
-against you. Do this knowingly, not by accident.
+1. `~/.trek-plugin/signing.key` — **back it up off-machine, now.** Losing it does
+   not just cost you a key; it strands every existing install behind a manual
+   re-trust, exactly as here.
+2. Never cut a release from an ephemeral environment without exporting the key
+   first.
+3. Verify before tagging, not after — it prints only the public half:
+   ```bash
+   trek-plugin pack . && trek-plugin sign plugin.zip
+   ```
 
-## Releasing, once the key matches
+## Releasing a future version (once the key is stable)
 
-The plugin work sits on the `claude/suica-saver-v4` branch. Merge it to `main`
-first — the registry grades the **commit**, not your working tree, and preflight
-re-reads the manifest and README at the pinned commit.
-
-```bash
-git checkout main && git merge claude/suica-saver-v4 && git push
-trek-plugin publish --repo fbnlrz/suica-saver --tag v2.0.0 --sign
-```
-
-That single command runs every offline gate, packs, tags, creates the GitHub
-release, re-runs `preflight` over the network, and opens the registry PR (one
-file: `registry/plugins/suica-saver.json`). If a later step fails it deletes the
-release and tags it created, so you fix and re-run against the same version.
-
-Note `--sign` is only needed in scripts; in a terminal `publish` offers it.
-
-### Do not hand-edit the registry entry
-
-`docs/registry-entry.suica-saver.json` in this repo is a **stale v1 draft** — it
-predates the `trek` field and the `icon`, and it lacks the CI-maintained
-`reviewedAt` and `boundOwner` stamps. Merging onto it would silently drop the
-"Reviewed" badge. Always merge onto the **live** entry:
+Merge to `main` first — the registry grades the **commit**, not the working tree.
 
 ```bash
-curl -sO https://raw.githubusercontent.com/liketrek/TREK-Plugins/main/registry/plugins/suica-saver.json
-trek-plugin entry --repo fbnlrz/suica-saver --tag v2.0.0 --sign \
-  --merge suica-saver.json --out registry/plugins/suica-saver.json
+trek-plugin publish --repo fbnlrz/suica-saver --tag v2.1.0 --sign
 ```
 
-The new version block carries `"trek": ">=4.0.0 <5.0.0"` and no `minTrekVersion`
-(deprecated). The existing 1.0.0 block must survive byte-for-byte — CI
-re-validates every entry in `versions[]` over the network on each PR.
+One command: offline gates → pack → tag + GitHub release → `preflight` → registry
+PR, with rollback of the release and tags if a later step fails.
 
-Take `sha256` and `size` from the **uploaded release asset**, never from a local
-re-pack: a re-pack on another machine or SDK version can produce different bytes.
+Do **not** hand-edit `docs/registry-entry.suica-saver.json` — it is a stale v1
+draft kept only for history. Always merge onto the **live** entry from
+`liketrek/TREK-Plugins@main`, and take `sha256`/`size` from the uploaded release
+asset rather than a local re-pack.
 
 ## Audience split, on purpose
 
 2.0.0 declares `>=4.0.0 <5.0.0`. TREK 3.x instances get `NO_COMPATIBLE_UPDATE`
-and stay on 1.0.0 forever; the registry has no branch concept. That is the
-intended trade — but note the flip side: 1.0.0 declares `<4.0.0` and TREK
-re-checks the range at *activation*, so anyone who upgrades to TREK 4.x before
-2.0.0 merges has a plugin that refuses to start, with no admin override. TREK
-4.0.0 shipped 2026-08-27, so this window is open right now.
+and stay on 1.0.0; the registry has no branch concept, `versions[]` is one flat
+newest-first list.
